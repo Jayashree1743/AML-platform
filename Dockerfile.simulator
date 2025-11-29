@@ -1,0 +1,24 @@
+FROM python:3.9-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python dependencies
+RUN pip install --no-cache-dir \
+    kafka-python==2.0.2 \
+    faker==19.6.0 \
+    python-dateutil==2.8.2 \
+    requests==2.31.0 \
+    numpy==1.24.0 \
+    pandas==2.0.0
+
+# Copy simulation script
+COPY src/simulate_data.py /app/
+
+# Default command
+CMD ["python", "/app/simulate_data.py"]

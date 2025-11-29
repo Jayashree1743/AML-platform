@@ -1,0 +1,218 @@
+# AML Platform Configuration
+
+# ==============================================
+# REAL-TIME PROCESSING CONFIGURATION
+# ==============================================
+
+streaming:
+  kafka:
+    bootstrap_servers: "kafka:9092"
+    topics:
+      transactions: "aml_transactions"
+      alerts: "aml_alerts"
+      audit: "aml_audit"
+    consumer_groups:
+      spark_processor: "aml_spark_processor"
+      rule_engine: "aml_rule_engine"
+      ml_detector: "aml_ml_detector"
+  
+  processing:
+    batch_interval: "30 seconds"
+    watermark_delay: "10 minutes"
+    checkpoint_location: "/tmp/spark_checkpoint"
+    max_offsets_per_trigger: 1000000
+    
+  performance:
+    spark_cores: 16
+    spark_memory: "32g"
+    spark_executor_instances: 8
+    spark_executor_memory: "4g"
+
+# ==============================================
+# DATA STORAGE CONFIGURATION
+# ==============================================
+
+storage:
+  cassandra:
+    cluster_ips: ["cassandra1:9042", "cassandra2:9042", "cassandra3:9042"]
+    keyspace: "aml_platform"
+    replication_factor: 3
+    
+  elasticsearch:
+    cluster_name: "aml_search"
+    nodes: ["elasticsearch:9200"]
+    index_prefix: "aml_transactions"
+    
+  redis:
+    hosts: ["redis:6379"]
+    db: 0
+    ttl: 3600
+    
+# ==============================================
+# MACHINE LEARNING CONFIGURATION
+# ==============================================
+
+ml:
+  models:
+    anomaly_detection:
+      model_type: "isolation_forest"
+      version: "1.0.0"
+      threshold: 0.75
+      retrain_frequency: "daily"
+      
+    graph_analysis:
+      algorithm: "page_rank_with_weights"
+      threshold: 0.85
+      max_iterations: 100
+      
+    behavior_patterns:
+      features: [
+        "transaction_amount",
+        "time_of_day",
+        "frequency_pattern",
+        "cross_border_ratio",
+        "velocity_changes"
+      ]
+      
+  training:
+    data_retention: "2 years"
+    validation_split: 0.2
+    test_split: 0.1
+    cross_validation_folds: 5
+    
+  deployment:
+    model_registry: "mlflow"
+    staging_environment: "aml_staging"
+    production_environment: "aml_production"
+
+# ==============================================
+# RULE ENGINE CONFIGURATION
+# ==============================================
+
+rules:
+  thresholds:
+    high_amount_threshold: 100000  # $100K USD
+    velocity_threshold: 50         # transactions per hour
+    cross_border_threshold: 5      # cross-border transactions per day
+    
+  patterns:
+    smurfing:
+      window_size_days: 90
+      min_transactions: 10
+      amount_variance_threshold: 0.1
+      frequency_spike_threshold: 3.0
+      
+    structuring:
+      window_size_hours: 24
+      threshold_transactions: 3
+      amount_threshold_fraction: 0.8
+      
+    shell_companies:
+      network_depth: 3
+      minimum_connections: 5
+      risk_score_threshold: 0.8
+      
+  compliance:
+    reporting_interval: "1 hour"
+    audit_retention: "7 years"
+    data_lineage_enabled: true
+
+# ==============================================
+# ALERTING AND CASE MANAGEMENT
+# ==============================================
+
+alerting:
+  priority_levels:
+    critical: 1
+    high: 2
+    medium: 3
+    low: 4
+    
+  escalation:
+    critical_timeout: "15 minutes"
+    high_timeout: "1 hour"
+    medium_timeout: "4 hours"
+    
+  notifications:
+    email: true
+    sms: false
+    slack: true
+    teams: false
+
+case_management:
+  auto_assignment:
+    enabled: true
+    load_balancing: "round_robin"
+    skill_based_routing: true
+    
+  sla:
+    investigation_start: "30 minutes"
+    case_resolution: "48 hours"
+    escalation_timeout: "24 hours"
+
+# ==============================================
+# MONITORING AND OBSERVABILITY
+# ==============================================
+
+monitoring:
+  metrics:
+    collection_interval: "30 seconds"
+    retention_period: "90 days"
+    
+  health_checks:
+    interval: "60 seconds"
+    timeout: "10 seconds"
+    failure_threshold: 3
+    
+  logging:
+    level: "INFO"
+    format: "json"
+    retention: "30 days"
+    
+  apm:
+    enabled: true
+    service_name: "aml_platform"
+    environment: "production"
+
+# ==============================================
+# COMPLIANCE AND AUDIT
+# ==============================================
+
+compliance:
+  data_protection:
+    encryption_at_rest: true
+    encryption_in_transit: true
+    data_masking: true
+    pii_redaction: true
+    
+  audit:
+    log_all_decisions: true
+    track_data_lineage: true
+    immutable_logs: true
+    retention_period: "7 years"
+    
+  regulatory:
+    jurisdictions: ["US", "EU", "UK", "SG", "HK"]
+    reporting_formats: ["SAR", "CTR", "EFT"]
+    frequency: "real_time"
+
+# ==============================================
+# SECURITY CONFIGURATION
+# ==============================================
+
+security:
+  authentication:
+    method: "oauth2"
+    token_expiry: "3600 seconds"
+    
+  authorization:
+    rbac_enabled: true
+    default_role: "analyst"
+    
+  encryption:
+    algorithm: "AES-256"
+    key_rotation_days: 90
+    
+  network:
+    allowed_ips: []
+    tls_version: "1.3"

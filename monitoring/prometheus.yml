@@ -1,0 +1,258 @@
+# ==============================================
+# AML Platform Prometheus Configuration
+# Comprehensive monitoring configuration for AML platform metrics
+# ==============================================
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'aml-platform'
+    environment: 'production'
+
+# Rule files for alerting
+rule_files:
+  - "alert_rules.yml"
+  - "recording_rules.yml"
+
+# Alertmanager configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          - alertmanager:9093
+
+# Scrape configurations
+scrape_configs:
+  # ==============================================
+  # PLATFORM SERVICES
+  # ==============================================
+  
+  # AML API Service
+  - job_name: 'aml-api'
+    static_configs:
+      - targets: ['aml-api:8000']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    honor_labels: true
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+        replacement: 'aml-api'
+      - source_labels: [__metrics_path__]
+        target_label: metrics_path
+        replacement: '/metrics'
+
+  # Apache Spark Metrics
+  - job_name: 'spark-master'
+    static_configs:
+      - targets: ['spark-master:8080']
+    metrics_path: '/metrics/applications'
+    scrape_interval: 30s
+    scrape_timeout: 15s
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+        replacement: 'spark-master'
+
+  # ==============================================
+  # INFRASTRUCTURE SERVICES
+  # ==============================================
+  
+  # Cassandra Metrics
+  - job_name: 'cassandra'
+    static_configs:
+      - targets: ['cassandra1:7199', 'cassandra2:7199', 'cassandra3:7199']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: 'cassandra(\d+):(\d+)'
+        target_label: instance
+        replacement: 'cassandra$1'
+
+  # Elasticsearch Metrics
+  - job_name: 'elasticsearch'
+    static_configs:
+      - targets: ['elasticsearch:9200']
+    metrics_path: '/_prometheus/metrics'
+    scrape_interval: 30s
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+        replacement: 'elasticsearch'
+
+  # Kafka Metrics
+  - job_name: 'kafka'
+    static_configs:
+      - targets: ['kafka:9092']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+    # Note: Requires Kafka JMX metrics to be exposed
+
+  # Redis Metrics
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis:6379']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  # ==============================================
+  # ORCHESTRATION SERVICES
+  # ==============================================
+  
+  # Apache Airflow
+  - job_name: 'airflow'
+    static_configs:
+      - targets: ['airflow-webserver:8080', 'airflow-scheduler:8793']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: 'airflow-(\w+):(\d+)'
+        target_label: instance
+        replacement: 'airflow-$1'
+
+  # PostgreSQL (for Airflow and MLflow)
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres:5432']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  # ==============================================
+  # MONITORING STACK
+  # ==============================================
+  
+  # Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  # Grafana (if exposes metrics)
+  - job_name: 'grafana'
+    static_configs:
+      - targets: ['grafana:3000']
+    metrics_path: '/metrics'
+    scrape_interval: 60s
+
+  # Jaeger (for tracing)
+  - job_name: 'jaeger'
+    static_configs:
+      - targets: ['jaeger:14269']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  # ==============================================
+  # JVM METRICS (for Java-based services)
+  # ==============================================
+  
+  # Node Exporter for system metrics
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  # ==============================================
+  # CUSTOM AML METRICS
+  # ==============================================
+  
+  # AML-specific metrics endpoints
+  - job_name: 'aml-metrics'
+    static_configs:
+      - targets: ['aml-api:8000']
+    metrics_path: '/api/v1/metrics'
+    scrape_interval: 15s
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+        replacement: 'aml-platform'
+      - source_labels: [__metrics_path__]
+        target_label: metrics_path
+        replacement: '/api/v1/metrics'
+
+  # Model Performance Metrics
+  - job_name: 'ml-models'
+    static_configs:
+      - targets: ['mlflow:5000']
+    metrics_path: '/metrics'
+    scrape_interval: 60s
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+        replacement: 'mlflow'
+
+  # ==============================================
+  # EXTERNAL METRICS
+  # ==============================================
+  
+  # Blackbox exporter for endpoint monitoring
+  - job_name: 'blackbox'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]  # Look for a HTTP 200 response
+    static_configs:
+      - targets:
+        - http://aml-api:8000/health
+        - http://airflow-webserver:8080/health
+        - http://elasticsearch:9200/_cluster/health
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+# ==============================================
+# STORAGE CONFIGURATION
+# ==============================================
+
+storage:
+  tsdb:
+    retention.time: 30d
+    retention.size: 50GB
+    wal-compression: true
+
+# ==============================================
+# REMOTE WRITE (for long-term storage)
+# ==============================================
+
+# remote_write:
+#   - url: "https://prometheus-remote-write-endpoint/api/v1/write"
+#     headers:
+#       Authorization: "Bearer <your-token>"
+#     queue_config:
+#       max_samples_per_send: 1000
+#       max_shards: 200
+#       capacity: 2500
+
+# ==============================================
+# REMOTE READ (for query federation)
+# ==============================================
+
+# remote_read:
+#   - url: "https://prometheus-remote-read-endpoint/api/v1/read"
+#     headers:
+#       Authorization: "Bearer <your-token>"
+
+# ==============================================
+# PERFORMANCE CONFIGURATION
+# ==============================================
+
+# Query configuration
+query:
+  timeout: 2m
+  max-concurrency: 20
+  max-samples: 50000000
+  lookback-delta: 5m
+
+# Storage configuration for high cardinality
+storage:
+  tsdb:
+    min-block-duration: 2h
+    max-block-duration: 36h
